@@ -8,7 +8,7 @@ on:
 jobs:
   java-build:
     name: Build Java Application
-    if: gihub.repository != 'brewbank/shared-pipeline'
+    if: github.repository != 'brewbank/shared-pipeline'
     uses: ./.github/workflows/java-build.yml
 
     with:
