@@ -1,0 +1,113 @@
+name: Java Pipeline
+
+on:
+  workflow_call:
+    inputs:
+      registry-host:
+        description: "Container registry hostname"
+        required: true
+        type: string
+
+      registry-owner:
+        description: "Registry namespace"
+        required: true
+        type: string
+
+      image-name:
+        description: "Container image name"
+        required: true
+        type: string
+
+      image-tag:
+        description: "Optional image tag; defaults to commit SHA"
+        required: false
+        type: string
+        default: ""
+
+      dockerfile:
+        description: "Path to the Dockerfile in the caller repository"
+        required: false
+        type: string
+        default: Dockerfile
+
+    secrets:
+      REGISTRY_USER:
+        required: true
+      REGISTRY_TOKEN:
+        required: true
+
+jobs:
+  containerize:
+    name: Containerize Application
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      # Image metadata
+      - name: Prepare Image Metadata
+        id: meta
+        run: echo "sha_tag=sha-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      # Download JAR file
+      - name: Download Application JAR
+        uses: actions/download-artifact@v7
+        with:
+          name: application-jar
+          path: build/libs
+
+      # Docker Buildx
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+        with:
+          driver: docker-container
+          cleanup: true
+
+      # Registry authentication
+      - name: Log in to Gitea Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ inputs.registry-host }}
+          username: ${{ secrets.REGISTRY_USER }}
+          password: ${{ secrets.REGISTRY_TOKEN }}
+
+      # Build and publish
+      - name: Build and Push Docker Image
+        id: build
+        uses: docker/build-push-action@v7
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
+          REGISTRY: ${{ inputs.registry-host }}/${{ inputs.registry-owner }}
+          IMAGE_NAME: ${{ inputs.image-name }}
+          IMAGE_TAG: ${{ inputs.image-tag || steps.meta.outputs.sha_tag }}
+          CACHE_TAG: buildcache
+        with:
+          context: .
+          file: ${{ inputs.dockerfile }}
+          build-args: JAR_FILE=build/libs/app.jar
+          platforms: linux/amd64
+          push: true
+          pull: false
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.sha_tag }}
+          cache-from: |
+            type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.CACHE_TAG }}
+          cache-to: |
+            type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.CACHE_TAG }},mode=max
+          provenance: false
+
+      - name: Report Published Image
+        env:
+          REGISTRY: ${{ inputs.registry-host }}/${{ inputs.registry-owner }}
+          IMAGE_NAME: ${{ inputs.image-name }}
+          IMAGE_TAG: ${{ inputs.image-tag || steps.meta.outputs.sha_tag }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          echo "Image published successfully."
+          echo "Image: $REGISTRY/$IMAGE_NAME"
+          echo "Tag: $IMAGE_TAG"
+          echo "Digest: $DIGEST"
+          echo "Commit: $GITHUB_SHA"

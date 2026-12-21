@@ -1,0 +1,33 @@
+name: Shared Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  java-build:
+    name: Build Java Application
+    if: gihub.repository != 'brewbank/shared-pipeline'
+    uses: ./.github/workflows/java-build.yml
+
+    with:
+      build-tool: ${{ vars.BUILD_TOOL || 'gradle' }}
+      build-image: ${{ vars.REGISTRY_HOST }}/${{ vars.REGISTRY_OWNER }}/${{ vars.BUILD_TOOL == 'maven' && 'maven-build:latest' || 'gradle-build:latest' }}
+    secrets:
+      REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+      REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+
+  containerize:
+    name: Containerize and Publish
+    needs: java-build
+    uses: ./.github/workflows/containerize.yml
+    with:
+      registry-host: ${{ vars.REGISTRY_HOST }}
+      registry-owner: ${{ vars.REGISTRY_OWNER }}
+      image-name: ${{ github.event.repository.name }}
+      image-tag: ${{ gitea.event.release.tag_name || github.sha }}
+      dockerfile: ${{ vars.DOCKERFILE || 'Dockerfile' }}
+    secrets:
+      REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+      REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}

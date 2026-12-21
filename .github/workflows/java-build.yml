@@ -1,0 +1,100 @@
+name: Java Pipeline
+
+on:
+  workflow_call:
+    inputs:
+      build-image:
+        description: "Prebuilt Java build image"
+        required: true
+        type: string
+
+      build-tool:
+        description: "Build tool: gradle or maven"
+        required: true
+        type: string
+
+    secrets:
+      REGISTRY_USER:
+        required: true
+      REGISTRY_TOKEN:
+        required: true
+
+jobs:
+  java-build:
+    name: Build Java Application
+    runs-on: ubuntu-latest
+
+    container:
+      image: ${{ inputs.build-image }}
+      credentials:
+        username: ${{ secrets.REGISTRY_USER }}
+        password: ${{ secrets.REGISTRY_TOKEN }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Validate Build Tool
+        shell: bash
+        env:
+          BUILD_TOOL: ${{ inputs.build-tool }}
+        run: |
+          set -euo pipefail
+
+          case "$BUILD_TOOL" in
+            gradle|maven)
+              echo "Build tool: $BUILD_TOOL"
+              ;;
+            *)
+              echo "::error::Invalid build tool: $BUILD_TOOL"
+              exit 1
+              ;;
+          esac
+
+      # Gradle
+      - name: Build with Gradle
+        if: ${{ inputs.build-tool == 'gradle' }}
+        run: gradle --no-daemon clean build
+
+      # Maven
+      - name: Build with Maven
+        if: ${{ inputs.build-tool == 'maven' }}
+        run: |
+          mvn --batch-mode clean verify
+
+      - name: Discover Executable JAR
+        shell: bash
+        env:
+          BUILD_TOOL: ${{ inputs.build-tool }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+
+          case "$BUILD_TOOL" in
+            gradle) jars=(build/libs/*.jar) ;;
+            maven) jars=(target/*.jar) ;;
+          esac
+
+          executable_jars=()
+          for jar in "${jars[@]}"; do
+            case "$jar" in
+              *-plain.jar|*-sources.jar|*-javadoc.jar|*/original-*.jar) continue ;;
+            esac
+            executable_jars+=("$jar")
+          done
+
+          if [[ ${#executable_jars[@]} -ne 1 ]]; then
+            echo "Expected exactly one executable JAR, found ${#executable_jars[@]} in the $BUILD_TOOL output directory." >&2
+            printf '%s\n' "${executable_jars[@]}" >&2
+            exit 1
+          fi
+
+          mkdir -p dist
+          cp "${executable_jars[0]}" dist/app.jar
+
+      - name: Upload Application JAR
+        uses: actions/upload-artifact@v7
+        with:
+          name: application-jar
+          path: dist/app.jar
+          if-no-files-found: error
