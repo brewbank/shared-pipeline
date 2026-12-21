@@ -1,10 +1,10 @@
 # shared-pipeline
 
-Reusable Gitea Actions workflows for Java builds and container publishing.
+Reusable GitHub Actions workflows for Java builds and container publishing.
 
 ## Using the scoped workflow
 
-Register this repository as a scoped-workflow source in Gitea, then invoke its
+Register this repository as a scoped-workflow source in GitHub, then invoke its
 workflow from a consumer repository. The caller workflow in this repository is
 configured for the `main` branch and manual dispatch.
 
