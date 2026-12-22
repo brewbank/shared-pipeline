@@ -10,6 +10,12 @@ on:
         type: string
         required: false
 
+    secrets:
+      REGISTRY_USER:
+        required: true
+      REGISTRY_TOKEN:
+        required: true
+
 jobs:
   java-build:
     name: Build Java Application

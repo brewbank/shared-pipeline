@@ -4,12 +4,12 @@ on:
   workflow_call:
     inputs:
       build-image:
-        description: "Prebuilt Java build image"
+        description: Prebuilt Java build image
         required: true
         type: string
 
       build-tool:
-        description: "Build tool: gradle or maven"
+        description: Gradle or Maven
         required: true
         type: string
 
