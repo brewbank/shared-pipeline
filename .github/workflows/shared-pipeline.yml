@@ -3,7 +3,12 @@ name: Shared Pipeline
 on:
   push:
     branches: [ main ]
+
   workflow_dispatch:
+    inputs:
+      build-tool:
+        type: string
+        required: false
 
 jobs:
   java-build:
@@ -12,7 +17,7 @@ jobs:
     uses: ./.github/workflows/java-build.yml
 
     with:
-      build-tool: ${{ vars.BUILD_TOOL || 'gradle' }}
+      build-tool: ${{ inputs.build-tool || 'gradle' }}
       build-image: ${{ vars.REGISTRY_HOST }}/${{ vars.REGISTRY_OWNER }}/${{ vars.BUILD_TOOL == 'maven' && 'maven-build:latest' || 'gradle-build:latest' }}
     secrets:
       REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
