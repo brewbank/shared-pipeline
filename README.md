@@ -4,14 +4,12 @@ Reusable GitHub Actions workflows for Java builds and container publishing.
 
 ## Using the scoped workflow
 
-Register this repository as a scoped-workflow source in GitHub, then invoke its
-workflow from a consumer repository. The caller workflow in this repository is
-configured for the `main` branch and manual dispatch.
+Register this repository as a reusable workflow source in GitHub, then invoke its
+workflow from a consumer repository. 
 
-The consumer repository must provide a Dockerfile at its root. The default path
+The consumer repository can optionally provide a Dockerfile at its root. The default path
 is `Dockerfile`; set the consumer repository variable `DOCKERFILE` to use a
-different path. The file is read from the consumer repository checked out by
-the reusable workflow.
+different path.
 
 Configure the following secrets in the consumer repository so the caller can
 pass them to the reusable workflows:

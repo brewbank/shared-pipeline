@@ -7,6 +7,10 @@ on:
         description: Gradle / Maven
         type: string
         required: false
+      docker-file:
+        description: Docker file for the build
+        type: string
+        required: false
 
     secrets:
       REGISTRY_USER:
@@ -36,7 +40,7 @@ jobs:
       registry-owner: ${{ vars.REGISTRY_OWNER }}
       image-name: ${{ github.event.repository.name }}
       image-tag: ${{ github.event.release.tag_name || github.sha }}
-      dockerfile: ${{ vars.DOCKERFILE || 'Dockerfile' }}
+      dockerfile: ${{ inputs.docker-file || 'Dockerfile' }}
     secrets:
       REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
       REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
